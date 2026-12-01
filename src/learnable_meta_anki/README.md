@@ -1,6 +1,6 @@
 # learnable-meta Anki generator
 
-Generate [Anki](https://apps.ankiweb.net/) decks from [Learnable Meta](https://geometa-web.pages.dev/) maps.
+Generate [Anki](https://apps.ankiweb.net/) decks from [Learnable Meta](https://learnablemeta.com/) maps.
 
 At the moment, the distribution license of Learnable Meta does not allow its content to be shared, so there is no Anki
 deck you can just download and use.
@@ -15,15 +15,20 @@ Example Anki card:
 As a requirement, you need to have uv (https://docs.astral.sh/uv/) installed on your system. 
 If you don't have uv and want to install it, you can also install Python and manually install the dependencies.
 There is no easy-to-follow tutorial in this file though.
+The script loads the Learnable Meta website with Selenium in a headless Firefox, so Firefox needs to be installed as well.
 
 You need to download this git repository (either via `git clone` or the download button on the GitHub website).
 Then, run the following code in your command line (from the geoguessr-scripts folder) to build the Anki deck.
-This is written for Linux (bash); it should work on macOS, but if you are on Windows, you probably need to make some
-adaptions to get it working with cmd.
+The script has to be started from the `src` folder, because the default path of `config.json` is relative to it.
 
 ```bash
-uv run python3 -m learnable_meta_anki.learnablemetas
+cd src
+uv run python main.py --ignore-gooey learnable_meta_anki
 ```
+
+The deck is written to `learnable_meta.apkg` in the `src` folder.
+To only include some maps, add e.g. `--include_maps "*Brazil*"` (wildcards are supported).
+If you leave out `--ignore-gooey`, a small graphical interface opens instead, where you can pick the same options.
 
 ## Bad cards / Contribution
 
