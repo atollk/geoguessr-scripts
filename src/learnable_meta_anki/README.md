@@ -1,6 +1,6 @@
 # learnable-meta Anki generator
 
-Generate [Anki](https://apps.ankiweb.net/) decks from [Learnable Meta](https://geometa-web.pages.dev/) maps.
+Generate [Anki](https://apps.ankiweb.net/) decks from [Learnable Meta](https://learnablemeta.com/) maps.
 
 At the moment, the distribution license of Learnable Meta does not allow its content to be shared, so there is no Anki
 deck you can just download and use.
@@ -22,7 +22,19 @@ This is written for Linux (bash); it should work on macOS, but if you are on Win
 adaptions to get it working with cmd.
 
 ```bash
-uv run python3 -m learnable_meta_anki.learnablemetas
+cd src
+uv run python3 -m main learnable_meta_anki
+```
+
+This opens a small graphical interface where you can pick your options and start the script.
+The deck is written to `learnable_meta.apkg` in the `src` folder.
+
+If you are comfortable with the terminal, you can skip the graphical interface by adding `--ignore-gooey` and pass the
+options as command line flags instead.
+For example, to only include some maps, use `--include_maps` (wildcards are supported):
+
+```bash
+uv run python3 -m main --ignore-gooey learnable_meta_anki --include_maps "*Brazil*"
 ```
 
 ## Bad cards / Contribution
