@@ -5,19 +5,14 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "selenium",
-    "genanki",
-    "beautifulsoup4",
-    "ruff",
-    "requests",
-    "tqdm",
-    "basedpyright",
-    "playwright",
-    "pillow",
-    "trio",
-    "google-genai",
-    "streetview",
-    "gooey",
+    "playwright~=1.66",
+    "genanki~=0.13.1",
+    "beautifulsoup4~=4.15",
+    "ruff~=0.17.8",
+    "requests~=2.34",
+    "tqdm~=4.70",
+    "basedpyright~=1.40",
+    "gooey~=1.0",
 ]
 
 [tool.basedpyright]
