@@ -146,9 +146,12 @@ def scrape_map(meta_map: MetaMap) -> dict[str, str]:
         WebDriverWait(driver, 5).until(ec.presence_of_element_located((By.TAG_NAME, "table")))
 
         # Find all td elements
+        # Disable the implicit wait, otherwise every cell without a button blocks for the full timeout.
+        driver.implicitly_wait(0)
         td_elements = [
             td for td in driver.find_elements(By.TAG_NAME, "td") if len(td.find_elements(By.TAG_NAME, "button")) == 0
         ]
+        driver.implicitly_wait(1)
 
         # Click on each td element and process the results
         for td in tqdm(td_elements):

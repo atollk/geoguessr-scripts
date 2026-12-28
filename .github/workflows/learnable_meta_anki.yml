@@ -1,0 +1,29 @@
+name: learnable_meta_anki
+
+on:
+  push:
+    branches:
+      - "**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-deck:
+    # wxPython (required by gooey) has no Linux wheels on PyPI, so use macOS to avoid compiling it.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Generate Anki deck
+        working-directory: src
+        run: uv run --locked python3 -m main --ignore-gooey learnable_meta_anki --include_maps "A Learnable Meta World - Basics"
+      - name: Check that the deck exists and has cards
+        working-directory: src
+        run: |
+          test -s learnable_meta.apkg
+          # An empty deck is still a non-empty file, so count the notes inside the package.
+          unzip -o learnable_meta.apkg collection.anki2 -d "$RUNNER_TEMP"
+          notes=$(sqlite3 "$RUNNER_TEMP/collection.anki2" "SELECT COUNT(*) FROM notes")
+          echo "Notes in deck: $notes"
+          test "$notes" -gt 0
