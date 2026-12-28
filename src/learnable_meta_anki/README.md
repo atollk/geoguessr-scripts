@@ -23,10 +23,14 @@ adaptions to get it working with cmd.
 
 ```bash
 cd src
+uv run playwright install firefox
 uv run python3 -m main learnable_meta_anki
 ```
 
-This opens a small graphical interface where you can pick your options and start the script.
+The `playwright install` command downloads the browser used for scraping.
+You only need to run it once, and again after Playwright has been updated.
+
+The last command opens a small graphical interface where you can pick your options and start the script.
 The deck is written to `learnable_meta.apkg` in the `src` folder.
 
 If you are comfortable with the terminal, you can skip the graphical interface by adding `--ignore-gooey` and pass the

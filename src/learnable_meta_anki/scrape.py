@@ -4,13 +4,7 @@ import html
 import re
 from typing import Any, Generator
 
-import selenium.webdriver.remote.webelement
-import selenium.webdriver.remote.webdriver
-from selenium import webdriver
-from selenium.webdriver.common.by import By
-from selenium.webdriver.firefox.webdriver import WebDriver
-from selenium.webdriver.support import expected_conditions as ec
-from selenium.webdriver.support.wait import WebDriverWait
+from playwright.sync_api import Locator, Page, sync_playwright
 from tqdm import tqdm
 
 import os.path
@@ -40,31 +34,23 @@ def _string_to_xpath_expr(string: str) -> str:
     return xpath_meta_name
 
 
-def _get_raw_html_text(element: selenium.webdriver.remote.webelement.WebElement) -> str:
+def _get_raw_html_text(element: Locator) -> str:
     # Since we are using this value in Xpath later, it needs to be HTML-accurate, not the rendered text.
-    return html.unescape(re.sub(r"<!--.*?-->", "", element.get_attribute("innerHTML"), flags=re.DOTALL))
+    return html.unescape(re.sub(r"<!--.*?-->", "", element.inner_html(), flags=re.DOTALL))
 
 
 @contextlib.contextmanager
-def _webdriver() -> Generator[WebDriver, Any, None]:
-    # try to use Chrome and fall back to Firefox
-    try:
-        raise Exception("Chrome doesn't work with Learnable Metas at the moment.")
-        options = webdriver.ChromeOptions()
-        options.add_argument("--headless=new")
-        options.add_argument("--no-sandbox")
-        options.add_argument("--disable-dev-shm-usage")
-        driver = webdriver.Chrome(options=options)
-    except Exception as e:
-        logger.warning(f"Failed to initialize Chrome driver: {e}. Falling back to Firefox.")
-        options = webdriver.FirefoxOptions()
-        options.add_argument("--headless")
-        driver = webdriver.Firefox(options=options)
-    try:
-        driver.implicitly_wait(time_to_wait=1)
-        yield driver
-    finally:
-        driver.quit()
+def _browser_page() -> Generator[Page, Any, None]:
+    # Chromium doesn't work with Learnable Metas at the moment, so Firefox is used.
+    with sync_playwright() as playwright:
+        browser = playwright.firefox.launch(headless=True)
+        try:
+            page = browser.new_page()
+            page.set_default_timeout(1000)
+            page.set_default_navigation_timeout(60_000)
+            yield page
+        finally:
+            browser.close()
 
 
 def load_map_list(base_url: str) -> list[MetaMap]:
@@ -83,37 +69,36 @@ def load_map_list(base_url: str) -> list[MetaMap]:
             return match.group(1)
         return None
 
-    with _webdriver() as driver:
-        driver.get(base_url)
+    with _browser_page() as page:
+        page.goto(base_url)
 
         # Find all map containers
-        map_containers = driver.find_elements(
-            By.CSS_SELECTOR,
-            "div[data-slot=card]",
-        )
+        page.wait_for_selector("div[data-slot=card]")
+        map_containers = page.locator("div[data-slot=card]").all()
 
         maps_data = []
         for container in tqdm(map_containers):
             # Extract name
-            name_element = container.find_element(By.CSS_SELECTOR, "[data-slot=card-title]")
+            name_element = container.locator("[data-slot=card-title]").first
             name = _get_raw_html_text(name_element)
 
             # Extract author
-            author_element = container.find_element(By.CSS_SELECTOR, "[data-slot=card-description]")
-            author = author_element.text
+            author_element = container.locator("[data-slot=card-description]").first
+            author = author_element.inner_text().strip()
 
             # Extract description
-            description_element = container.find_element(By.CSS_SELECTOR, "div[data-slot=card-content]")
-            description = description_element.text
+            description_element = container.locator("div[data-slot=card-content]").first
+            # Only take the paragraphs, as the card content also holds the "Play" and "Meta List" buttons.
+            description_parts = description_element.locator(":scope > p").all()
+            description = "\n".join(part.inner_text().strip() for part in description_parts)
 
             # Extract difficulty
-            # difficulty_element = container.find_element(By.XPATH,
-            #                                            ".//svg[contains(@class, 'iconify--carbon')]/parent::div")
-            # difficulty = difficulty_element.text.strip()
+            # difficulty_element = container.locator("xpath=.//svg[contains(@class, 'iconify--carbon')]/parent::div")
+            # difficulty = difficulty_element.inner_text().strip()
             difficulty = "?"
 
             # Extract map_id from play link
-            play_link = container.find_element(By.CSS_SELECTOR, "a[href*='maps/']")
+            play_link = container.locator("a[href*='maps/']").first
             href = play_link.get_attribute("href")
             map_id = extract_map_id(href)
 
@@ -137,27 +122,22 @@ def scrape_map(meta_map: MetaMap) -> dict[str, str]:
     """
     result: dict[str, str] = {}
 
-    with _webdriver() as driver:
+    with _browser_page() as page:
         # Navigate to the URL
         url = os.path.join(BASE_URL, "maps", meta_map.map_id)
-        driver.get(url)
+        page.goto(url)
 
         # Wait for the content to load
-        WebDriverWait(driver, 5).until(ec.presence_of_element_located((By.TAG_NAME, "table")))
+        page.wait_for_selector("table", state="attached", timeout=5000)
 
         # Find all td elements
-        # Disable the implicit wait, otherwise every cell without a button blocks for the full timeout.
-        driver.implicitly_wait(0)
-        td_elements = [
-            td for td in driver.find_elements(By.TAG_NAME, "td") if len(td.find_elements(By.TAG_NAME, "button")) == 0
-        ]
-        driver.implicitly_wait(1)
+        td_elements = page.locator("td").filter(has_not=page.locator("button")).all()
 
         # Click on each td element and process the results
         for td in tqdm(td_elements):
             try:
-                td_title = td.find_element(By.CSS_SELECTOR, "span.whitespace-normal")
-                td_text = td_title.text
+                td_title = td.locator("span.whitespace-normal").first
+                td_text = td_title.inner_text().strip()
 
                 # Click the td element
                 td.click()
@@ -168,13 +148,13 @@ def scrape_map(meta_map: MetaMap) -> dict[str, str]:
 
                 # xpath_condition = f"[node()[contains(., {xpath_map_name})] and node()[contains(., {xpath_meta_name})]]"
                 # xpath = f"//*{xpath_condition}[not(./descendant::*{xpath_condition})]/div[not(./descendant::h1)]"
-                # target_div = driver.find_element(By.XPATH, xpath)
+                # target_div = page.locator(f"xpath={xpath}")
 
                 # temp solution but the above one would be nicer
-                target_div = driver.find_element(By.CSS_SELECTOR, "div.overflow-hidden.flex.flex-col")
+                target_div = page.locator("div.overflow-hidden.flex.flex-col").first
 
                 # Store the data in our result list
-                outer_html = target_div.get_attribute("outerHTML")
+                outer_html = target_div.evaluate("element => element.outerHTML")
                 if outer_html:
                     result[td_text] = outer_html
                 else:
